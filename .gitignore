@@ -1,0 +1,34 @@
+# Local working plans; never part of the public submission.
+/.local-planning/
+
+# Keep documentation local until its inclusion is decided.
+/docs/
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local infrastructure, generated files, and test output
+.data/
+tmp/
+artifacts/
+test-results/
+playwright-report/
+*.log
+
+# Editor and operating-system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

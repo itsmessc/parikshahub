@@ -1,0 +1,459 @@
+name: algohire
+services:
+  bootstrap:
+    image: node:24.14.0-bookworm-slim
+    command:
+    - node
+    - /bootstrap.mjs
+    volumes:
+    - ./infra/bootstrap.mjs:/bootstrap.mjs:ro
+    - bootstrap-config:/config/bootstrap
+    - public-config:/config/public
+    - applications-config:/config/applications
+    - exam-operations-config:/config/exam-operations
+    - assessment-config:/config/assessment
+    - results-config:/config/results
+    - delivery-config:/config/delivery
+    restart: 'no'
+  postgres:
+    image: postgres:17.9-bookworm
+    environment:
+      POSTGRES_USER: bootstrap_admin
+      POSTGRES_PASSWORD_FILE: /run/bootstrap/postgres-password
+    volumes:
+    - pg-data:/var/lib/postgresql/data
+    - bootstrap-config:/run/bootstrap:ro
+    - ./infra/postgres-init.sh:/docker-entrypoint-initdb.d/01-owners.sh:ro
+    - applications-config:/run/owners/applications:ro
+    - exam-operations-config:/run/owners/exam-operations:ro
+    - assessment-config:/run/owners/assessment:ro
+    - results-config:/run/owners/results:ro
+    - delivery-config:/run/owners/delivery:ro
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - pg_isready -U bootstrap_admin -d postgres
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+  rabbitmq:
+    image: rabbitmq:4.1.0-management-alpine
+    environment:
+      RABBITMQ_CONFIG_FILE: /run/bootstrap/rabbitmq
+    volumes:
+    - rabbit-data:/var/lib/rabbitmq
+    - bootstrap-config:/run/bootstrap:ro
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+      - CMD
+      - rabbitmq-diagnostics
+      - -q
+      - ping
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+  redis:
+    image: redis:7.4.3-alpine
+    command:
+    - redis-server
+    - --appendonly
+    - 'yes'
+    volumes:
+    - redis-data:/data
+    healthcheck:
+      test:
+      - CMD
+      - redis-cli
+      - ping
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+  applications-migrate:
+    image: parikshahub-app:local
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      target: app
+    command:
+    - sh
+    - -c
+    - node services/applications/dist/db/migrate.js && node services/applications/dist/db/seed.js
+    volumes: &id001
+    - applications-config:/run/config:ro
+    - public-config:/run/public:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+  applications-api:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/applications/dist/api/main.js
+    volumes: *id001
+    depends_on: &id002
+      applications-migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - fetch('http://localhost:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+    pull_policy: never
+  applications-worker:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/applications/dist/workers/main.js
+    volumes: *id001
+    depends_on: *id002
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - infra/worker-health.mjs
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+    pull_policy: never
+  exam-operations-migrate:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/exam-operations/dist/db/migrate.js
+    volumes: &id003
+    - exam-operations-config:/run/config:ro
+    - public-config:/run/public:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    pull_policy: never
+  exam-operations-api:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/exam-operations/dist/api/main.js
+    volumes: *id003
+    depends_on: &id004
+      exam-operations-migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - fetch('http://localhost:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+    pull_policy: never
+  exam-operations-worker:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/exam-operations/dist/workers/main.js
+    volumes: *id003
+    depends_on: *id004
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - infra/worker-health.mjs
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+    pull_policy: never
+  assessment-migrate:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/assessment/dist/db/migrate.js
+    volumes: &id005
+    - assessment-config:/run/config:ro
+    - public-config:/run/public:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    pull_policy: never
+  assessment-api:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/assessment/dist/api/main.js
+    volumes: *id005
+    depends_on: &id006
+      assessment-migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - fetch('http://localhost:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+    pull_policy: never
+  assessment-worker:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/assessment/dist/workers/main.js
+    volumes: *id005
+    depends_on: *id006
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - infra/worker-health.mjs
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+    pull_policy: never
+  results-migrate:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/results/dist/db/migrate.js
+    volumes: &id007
+    - results-config:/run/config:ro
+    - public-config:/run/public:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    pull_policy: never
+  results-api:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/results/dist/api/main.js
+    volumes: *id007
+    depends_on: &id008
+      results-migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - fetch('http://localhost:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+    pull_policy: never
+  results-worker:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/results/dist/workers/main.js
+    volumes: *id007
+    depends_on: *id008
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - infra/worker-health.mjs
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+    pull_policy: never
+  delivery-migrate:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/delivery/dist/db/migrate.js
+    volumes: &id009
+    - delivery-config:/run/config:ro
+    - public-config:/run/public:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    pull_policy: never
+  delivery-api:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/delivery/dist/api/main.js
+    volumes: *id009
+    depends_on: &id010
+      delivery-migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - fetch('http://localhost:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+    pull_policy: never
+  delivery-worker:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/delivery/dist/workers/main.js
+    volumes: *id009
+    depends_on: *id010
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - infra/worker-health.mjs
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+    pull_policy: never
+  web:
+    image: nginx:1.28.0-alpine
+    ports:
+    - 127.0.0.1:8080:80
+    volumes:
+    - ./infra/nginx.conf:/etc/nginx/nginx.conf:ro
+    - web-assets:/usr/share/nginx/html:ro
+    depends_on:
+      applications-api:
+        condition: service_healthy
+      exam-operations-api:
+        condition: service_healthy
+      assessment-api:
+        condition: service_healthy
+      results-api:
+        condition: service_healthy
+      delivery-api:
+        condition: service_healthy
+      web-assets:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+      - CMD
+      - wget
+      - -q
+      - --spider
+      - http://127.0.0.1/
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+  web-assets:
+    image: parikshahub-app:local
+    command:
+    - sh
+    - -c
+    - cp -R apps/web/dist/. /web-assets/
+    volumes:
+    - web-assets:/web-assets
+    restart: 'no'
+    pull_policy: never
+  tests:
+    profiles:
+    - checks
+    image: parikshahub-tests:local
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      target: tests
+  foundation-check:
+    profiles:
+    - checks
+    image: parikshahub-foundation-check:local
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      target: foundation-check
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      BASE_URL: http://web
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-algohire}
+  object-store:
+    image: chrislusf/seaweedfs:3.85
+    command:
+    - server
+    - -dir=/data
+    - -ip=object-store
+    - -filer
+    - -s3
+    - -s3.port=9000
+    - -s3.config=/run/bootstrap/s3.json
+    - -volume.max=5
+    - -master.volumeSizeLimitMB=100
+    volumes:
+    - object-data:/data
+    - bootstrap-config:/run/bootstrap:ro
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - wget -q -O - http://127.0.0.1:9333/cluster/status >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+volumes:
+  pg-data: {}
+  rabbit-data: {}
+  redis-data: {}
+  bootstrap-config: {}
+  public-config: {}
+  applications-config: {}
+  exam-operations-config: {}
+  assessment-config: {}
+  results-config: {}
+  delivery-config: {}
+  web-assets: {}
+  object-data: {}
