@@ -125,3 +125,5 @@ Copy the examId printed by scenario 2 into scenario 4. Use a fresh exam for each
 Scenario 10 prints the walkthrough candidate login and runs 160 authenticated warm result lookups with eight concurrent clients. This is the bounded result-lookup smoke, not a production-capacity threshold. See the scenario matrix for measured scales and limitations.
 
 For a custom Compose project, insert the same -p <project-name> before every subcommand. The web gateway is at http://localhost:8080 unless overridden using WEB_PORT. Admin: Allocation, Admit cards, Results and System health. Candidate: Application, My seat, Admit card and My result.
+
+For the optional scoring-offline smoke, run scenario 10 with `--scoring-offline` only in an isolated project named `algohire-review-*`. It stops that project's assessment API and worker, verifies result reads still return the released revision, and starts them again. It does not exercise a cold cache or the production traffic target.

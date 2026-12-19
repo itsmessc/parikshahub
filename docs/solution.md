@@ -53,3 +53,16 @@ No hosted URL is required under the recruiter’s later instructions; the projec
 ### Remaining stretch and production limits
 
 The five minimum scenarios have live local evidence at documented scales. The result warm smoke is deliberately limited to four candidates; it does not prove the 2,000,000-read service target or cold-cache/scoring-offline load behaviour. The delivery endpoints are sandbox simulators, not a complete candidate-notification fan-out or department catch-up workflow. The scenario matrix marks strong, extended and outstanding branches unimplemented, including centre cancellation, urgent photo priority, sustained downloads, review backlog, paid objections/refunds, scoring worker crash at scale, delivery reconciliation, offline control, compatibility and rebuilding a destroyed merit model. The synthetic frozen-cohort setup is not a production attendance interface. A rendered browser regression after the final UI build was not verified; HTTP bundle and integrated API tests passed.
+
+## Rubric-to-evidence checklist
+
+| Review item | How to inspect | Scope / remaining work |
+| --- | --- | --- |
+| Reproducible reviewer start | README Docker-only commands, use a dedicated synthetic Compose project | No host Node/pnpm required; ISO local gateway only. |
+| Local demonstrations/auth | README role credentials, scenario 10 journey prints an owned synthetic candidate | Demo-only identities; no candidate data or provider credentials required. |
+| Five minimum fault scenarios | Scenario matrix, Docker runner for 1 / 2 / 4 / 7 / 10, foundation fault check | Allocation is 900k on the prior local full test; cards use 3k, scoring uses 4; scope is explicit. |
+| Invariant/randomized checks | Docker tests, 250 seeded allocation cases against exhaustive oracle | Checks feasibility, uniqueness, capacity and accessibility on small inputs. |
+| Result lookup smoke | Scenario 10; 160 authenticated reads / 8 clients, p50 / p95 / p99 and requests/sec | Pass requires every response to contain the correct released revision. This is a bounded warm test, not a production latency target or saturation ceiling. |
+| Architecture/invariants and test evidence | Architecture, decisions, requirements, scenario matrix and operations | Stretch/non-implemented claims are marked; cold/scoring-offline and production load remain unverified. |
+| API and event ownership | OpenAPI and event catalogue; see also implementation and tests | Planned endpoints are not presented as supported; workflow tests are the evidence. |
+| Submission materials | Reviewer-facing tracked docs and local Git commit history | Candidate must review/explain code, publish the repo, record and verify a <=3 minute walkthrough link, upload the resume and submit the form once. Deployment is waived. |

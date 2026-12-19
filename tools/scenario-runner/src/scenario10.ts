@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash,randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 const base=process.env.BASE_URL??'http://localhost:8080';
 const examId=randomUUID(),started=Date.now();
@@ -106,5 +107,29 @@ const requestsPerSecond=Math.round(10000*lookupSamples.length/(performance.now()
 lookupSamples.sort((a,b)=>a-b);
 const ms=(p:number)=>Math.round(10*lookupSamples[Math.ceil(p*lookupSamples.length)-1]!)/10;
 await api(own,404,'GET',stranger);
+let offlineLoad:{requests:number;p95Ms:number}|undefined;
+if(process.argv.includes('--scoring-offline')){
+ const project=process.env.COMPOSE_PROJECT_NAME;
+ if(!project||!/^algohire-review-[a-z0-9-]+$/.test(project))throw new Error('Use a dedicated algohire-review-* Compose project for the offline test');
+ const docker=(...args:string[])=>execFileSync('docker',args,{encoding:'utf8',timeout:60000,stdio:['ignore','pipe','pipe']}).trim();
+ const targets=['assessment-api','assessment-worker'].map(service=>{
+  const id=docker('ps','-q','--filter','label=com.docker.compose.project='+project,'--filter','label=com.docker.compose.service='+service);
+  assert.match(id,/^[a-f0-9]{12,64}$/);return id;
+ });
+ try{
+  docker('stop','--time','5',...targets);
+  for(const id of targets)assert.equal(docker('inspect','--format','{{.State.Running}}',id),'false');
+  const samples:number[]=[];
+  await Promise.all(Array.from({length:8},async(_,worker)=>{
+   for(let i=0;i<10;i++){
+    const begin=performance.now();
+    assert.equal((await api(own,200,'GET',logins[(i+worker)%logins.length])).version,2);
+    samples.push(performance.now()-begin);
+   }
+  }));
+  samples.sort((a,b)=>a-b);
+  offlineLoad={requests:samples.length,p95Ms:Math.round(10*samples[Math.ceil(.95*samples.length)-1]!)/10};
+ }finally {docker('start',...targets);}
+}
 console.log(JSON.stringify({status:'passed',scenario:10,examId,count:4,questions:150,shifts:2,elapsedMs:Date.now()-started,before:before.rawQuarterUnits,after:after.rawQuarterUnits,
- fullJourney:process.argv.includes('--journey'),candidate:'scoring-'+examId+'-0@demo.local',digestV1:v1.manifestDigest,digestV2:v2.manifestDigest,load:{profile:'warm local smoke; 4 synthetic candidates, 8 clients',requestsPerSecond,requests:lookupSamples.length,p50Ms:ms(.5),p95Ms:ms(.95),p99Ms:ms(.99)}},null,2));
+ fullJourney:process.argv.includes('--journey'),candidate:'scoring-'+examId+'-0@demo.local',digestV1:v1.manifestDigest,digestV2:v2.manifestDigest,offlineLoad,load:{profile:'warm local smoke; 4 synthetic candidates, 8 clients',requestsPerSecond,requests:lookupSamples.length,p50Ms:ms(.5),p95Ms:ms(.95),p99Ms:ms(.99)}},null,2));
