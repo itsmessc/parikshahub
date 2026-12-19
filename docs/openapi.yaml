@@ -286,7 +286,12 @@ paths:
       summary: Download a verified candidate-owned PDF
       responses:
         '200':
-          description: Success
+          description: Candidate-owned verified PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
         '409':
           description: Incomplete or conflicting state
       x-implementation-status: implemented; see scenario matrix for verification
@@ -428,6 +433,43 @@ paths:
         required: true
         schema:
           type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - examId
+              - candidateId
+              - sessionId
+              - revision
+              - digest
+              - partSizes
+              properties:
+                examId: &id002
+                  type: string
+                  format: uuid
+                candidateId: *id002
+                sessionId: &id004
+                  type: string
+                  pattern: ^[a-z0-9-]{1,80}$
+                revision:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                digest:
+                  type: string
+                  pattern: ^[a-f0-9]{64}$
+                partSizes:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 1
+                    maximum: 131072
+                  minItems: 1
+                  maxItems: 32
   /uploads/{uploadId}:
     get:
       tags:
@@ -969,7 +1011,7 @@ paths:
       - name: examId
         in: path
         required: true
-        schema: &id002
+        schema: &id003
           type: string
           format: uuid
     get:
@@ -992,7 +1034,7 @@ paths:
       - name: examId
         in: path
         required: true
-        schema: *id002
+        schema: *id003
   /admin/demo/exams/{examId}/seed-roster:
     post:
       summary: 'LOCAL_DEMO_CONTROLS only: enqueue seeded synthetic waiver source cohort'
@@ -1013,7 +1055,7 @@ paths:
       - name: examId
         in: path
         required: true
-        schema: *id002
+        schema: *id003
       requestBody:
         required: true
         content:
@@ -1052,7 +1094,7 @@ paths:
       - name: examId
         in: path
         required: true
-        schema: *id002
+        schema: *id003
   /admin/exams/{examId}/rosters/{rosterId}:
     get:
       summary: 'Exact manifest receipt readiness: id, ready, expectedCount, pages,
@@ -1074,11 +1116,11 @@ paths:
       - name: examId
         in: path
         required: true
-        schema: *id002
+        schema: *id003
       - name: rosterId
         in: path
         required: true
-        schema: *id002
+        schema: *id003
   /admin/allocation-runs/{runId}/audit:
     get:
       summary: 'Persisted plan audit: assignmentCount, incompatible, overfilled, digest,
@@ -1100,7 +1142,7 @@ paths:
       - name: runId
         in: path
         required: true
-        schema: *id002
+        schema: *id003
   /me/exams:
     get:
       summary: 'Candidate examination names: common demo exam and own applications
@@ -1198,6 +1240,44 @@ paths:
         required: true
         schema:
           type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - members
+              properties:
+                members:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - candidateId
+                    - sessionId
+                    - dateOfBirth
+                    - attendance
+                    - sheetRevision
+                    properties:
+                      candidateId: *id002
+                      sessionId: *id004
+                      dateOfBirth:
+                        type: string
+                        format: date
+                      attendance:
+                        type: string
+                        enum:
+                        - present
+                        - absent
+                      sheetRevision:
+                        type: integer
+                        minimum: 1
+                        maximum: 100
+                  minItems: 2
+                  maxItems: 500
   /admin/scoring/{examId}/runs:
     post:
       summary: Score all required sheets under a new immutable 150-question key
@@ -1213,6 +1293,69 @@ paths:
         required: true
         schema:
           type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - version
+              - reason
+              - rules
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 160
+                rules:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                    - sessionId
+                    - questions
+                    properties:
+                      sessionId: *id004
+                      questions:
+                        type: array
+                        items:
+                          oneOf:
+                          - type: object
+                            additionalProperties: false
+                            required:
+                            - dropped
+                            properties:
+                              dropped:
+                                type: boolean
+                                enum:
+                                - true
+                          - type: object
+                            additionalProperties: false
+                            required:
+                            - accepted
+                            properties:
+                              accepted:
+                                type: array
+                                items:
+                                  type: string
+                                  enum:
+                                  - A
+                                  - B
+                                  - C
+                                  - D
+                                minItems: 1
+                                maxItems: 4
+                                uniqueItems: true
+                        minItems: 150
+                        maxItems: 150
+                  minItems: 1
+                  maxItems: 10
   /admin/results/{examId}:
     get:
       summary: Read complete revision and release metadata as a board administrator
@@ -1243,6 +1386,23 @@ paths:
         required: true
         schema:
           type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - version
+              - releaseAt
+              properties:
+                version:
+                  type: integer
+                  minimum: 1
+                releaseAt:
+                  type: string
+                  format: date-time
   /public/credentials/verify:
     post:
       summary: Return validity only for an opaque credential
@@ -1253,6 +1413,19 @@ paths:
         '409':
           description: Incomplete or conflicting state
       security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - token
+              properties:
+                token:
+                  type: string
+                  maxLength: 150
   /admin/exams/{examId}/card-runs:
     post:
       summary: Start or retrieve the active allocation's immutable card run
@@ -1427,17 +1600,17 @@ components:
       - groundFloor
       - scribe
       properties:
-        examId: &id003
+        examId: &id005
           type: string
           format: uuid
-        fullName: &id004
+        fullName: &id006
           type: string
           minLength: 2
           maxLength: 100
-        dateOfBirth: &id005
+        dateOfBirth: &id007
           type: string
           format: date
-        districtPreferences: &id006
+        districtPreferences: &id008
           type: array
           minItems: 3
           maxItems: 3
@@ -1446,19 +1619,19 @@ components:
             type: integer
             minimum: 1
             maximum: 30
-        groundFloor: &id007
+        groundFloor: &id009
           type: boolean
-        scribe: &id008
+        scribe: &id010
           type: boolean
     ApplicationResponse:
       type: object
       properties:
-        examId: *id003
-        fullName: *id004
-        dateOfBirth: *id005
-        districtPreferences: *id006
-        groundFloor: *id007
-        scribe: *id008
+        examId: *id005
+        fullName: *id006
+        dateOfBirth: *id007
+        districtPreferences: *id008
+        groundFloor: *id009
+        scribe: *id010
         id:
           type: string
           format: uuid
@@ -1679,8 +1852,8 @@ components:
       - capacityVersion
       - requestId
       properties:
-        examId: *id002
-        rosterId: *id002
+        examId: *id003
+        rosterId: *id003
         capacityVersion:
           type: integer
           minimum: 1
