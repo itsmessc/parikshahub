@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { ConfirmChannel, ConsumeMessage } from 'amqplib';
 import type pg from 'pg';
 import { probeEventSchema } from '@parikshahub/contracts';
-import { probeQueue, publishConfirmed, transaction } from '@parikshahub/platform';
+import { publishConfirmed, transaction } from '@parikshahub/platform';
 
 export async function consumeProbe(pool: pg.Pool, channel: ConfirmChannel, message: ConsumeMessage): Promise<void> {
   try {
@@ -26,7 +26,7 @@ export async function consumeProbe(pool: pg.Pool, channel: ConfirmChannel, messa
     const attempt = Number(message.properties.headers?.['foundation-attempt'] ?? 0);
     if (attempt >= 5) { channel.nack(message, false, false); return; }
     // Publish-confirm before ack: failure here leaves the original unacked for restart.
-    await publishConfirmed(channel, '', `${probeQueue}.retry`, message.content, { 'foundation-attempt': attempt + 1 });
+    await publishConfirmed(channel, 'results.work.v1', 'retry', message.content, { 'foundation-attempt': attempt + 1 });
     channel.ack(message);
   }
 }

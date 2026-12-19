@@ -3,6 +3,7 @@ packages:
   - services/*
   - packages/*
   - tools/*
+  - simulators/*
 minimumReleaseAge: 1440
 allowBuilds:
   esbuild: true

@@ -4,3 +4,6 @@ export * from './auth.js';
 export * from './http.js';
 export * from './broker.js';
 export * from './config.js';
+export * from './signatures.js';
+export * from './roster-digest.js';
+export * from './storage.js';

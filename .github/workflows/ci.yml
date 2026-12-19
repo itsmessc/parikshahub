@@ -13,6 +13,12 @@ jobs:
         run: docker compose up --build --wait --wait-timeout 180
       - name: Run real duplicate/crash/broker-restart checks
         run: docker compose --profile checks run --rm foundation-check
+      - name: Run payment timeout and duplicate callback scenario
+        run: docker compose --profile checks run --rm scenario-runner --scenario 1 --seed 42
+      - name: Run small live allocation integration check
+        run: docker compose --profile checks run --rm --entrypoint pnpm scenario-runner allocation:live-check
+      - name: Run reduced sealed-roster allocation scenario
+        run: docker compose --profile checks run --rm scenario-runner --scenario 2 --profile small --seed 42
       - name: Capture safe service logs on failure
         if: failure()
         run: docker compose logs --tail 100

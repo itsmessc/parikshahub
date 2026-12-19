@@ -14,6 +14,8 @@ services:
     - assessment-config:/config/assessment
     - results-config:/config/results
     - delivery-config:/config/delivery
+    - gateway-config:/config/gateway
+    - scenario-control-config:/config/scenario-control
     restart: 'no'
   postgres:
     image: postgres:17.9-bookworm
@@ -108,6 +110,14 @@ services:
         condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
+      bootstrap:
+        condition: service_completed_successfully
+      broker-setup:
+        condition: service_completed_successfully
+      payment-gateway:
+        condition: service_healthy
+      object-store:
+        condition: service_healthy
     healthcheck:
       test:
       - CMD
@@ -120,6 +130,8 @@ services:
       start_period: 10s
     restart: unless-stopped
     pull_policy: never
+    environment:
+      LOCAL_DEMO_CONTROLS: 'true'
   applications-worker:
     image: parikshahub-app:local
     command:
@@ -153,6 +165,8 @@ services:
     pull_policy: never
   exam-operations-api:
     image: parikshahub-app:local
+    environment:
+      LOCAL_DEMO_CONTROLS: 'true'
     command:
     - node
     - services/exam-operations/dist/api/main.js
@@ -162,6 +176,8 @@ services:
         condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
+      broker-setup:
+        condition: service_completed_successfully
     healthcheck:
       test:
       - CMD
@@ -192,6 +208,9 @@ services:
       start_period: 10s
     restart: unless-stopped
     pull_policy: never
+    environment:
+      NODE_OPTIONS: --max-old-space-size=3072
+      WORKER_HEARTBEAT_MAX_AGE_MS: '120000'
   assessment-migrate:
     image: parikshahub-app:local
     command:
@@ -210,11 +229,15 @@ services:
     command:
     - node
     - services/assessment/dist/api/main.js
+    environment:
+      LOCAL_DEMO_CONTROLS: 'true'
     volumes: *id005
     depends_on: &id006
       assessment-migrate:
         condition: service_completed_successfully
       rabbitmq:
+        condition: service_healthy
+      object-store:
         condition: service_healthy
     healthcheck:
       test:
@@ -270,6 +293,8 @@ services:
         condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
+      broker-setup:
+        condition: service_completed_successfully
     healthcheck:
       test:
       - CMD
@@ -357,23 +382,29 @@ services:
   web:
     image: nginx:1.28.0-alpine
     ports:
-    - 127.0.0.1:8080:80
+    - 127.0.0.1:${WEB_PORT:-8080}:80
     volumes:
     - ./infra/nginx.conf:/etc/nginx/nginx.conf:ro
     - web-assets:/usr/share/nginx/html:ro
     depends_on:
       applications-api:
         condition: service_healthy
+        restart: true
       exam-operations-api:
         condition: service_healthy
+        restart: true
       assessment-api:
         condition: service_healthy
+        restart: true
       results-api:
         condition: service_healthy
+        restart: true
       delivery-api:
         condition: service_healthy
+        restart: true
       web-assets:
         condition: service_completed_successfully
+        restart: true
     healthcheck:
       test:
       - CMD
@@ -427,8 +458,8 @@ services:
     - -s3
     - -s3.port=9000
     - -s3.config=/run/bootstrap/s3.json
-    - -volume.max=5
-    - -master.volumeSizeLimitMB=100
+    - -volume.max=100
+    - -master.volumeSizeLimitMB=1000
     volumes:
     - object-data:/data
     - bootstrap-config:/run/bootstrap:ro
@@ -444,7 +475,143 @@ services:
       retries: 30
       start_period: 10s
     restart: unless-stopped
+  broker-setup:
+    image: parikshahub-app:local
+    pull_policy: never
+    command:
+    - node
+    - infra/setup-broker.mjs
+    volumes:
+    - applications-config:/run/applications:ro
+    - exam-operations-config:/run/operations:ro
+    - results-config:/run/results:ro
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      bootstrap:
+        condition: service_completed_successfully
+    restart: 'no'
+  gateway-provision:
+    image: parikshahub-app:local
+    pull_policy: never
+    command:
+    - sh
+    - -c
+    - node simulators/payment-gateway/dist/provision.js && node simulators/payment-gateway/dist/migrate.js
+    volumes:
+    - bootstrap-config:/run/bootstrap:ro
+    - gateway-config:/run/config:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bootstrap:
+        condition: service_completed_successfully
+    restart: 'no'
+  payment-gateway:
+    image: parikshahub-app:local
+    pull_policy: never
+    command:
+    - node
+    - simulators/payment-gateway/dist/main.js
+    volumes:
+    - gateway-config:/run/config:ro
+    depends_on:
+      gateway-provision:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - fetch('http://localhost:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+  scenario-runner:
+    profiles:
+    - checks
+    image: parikshahub-foundation-check:local
+    build:
+      context: .
+      dockerfile: infra/Dockerfile
+      target: foundation-check
+    command:
+    - --scenario
+    - '1'
+    - --seed
+    - '42'
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+    - scenario-control-config:/run/scenario-control:ro
+    environment:
+      BASE_URL: http://web
+      GATEWAY_URL: http://payment-gateway:3000
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-algohire}
+    entrypoint:
+    - pnpm
+    - scenario
+  card-worker:
+    image: parikshahub-app:local
+    command:
+    - node
+    - services/exam-operations/dist/cards/worker.js
+    volumes:
+    - exam-operations-config:/run/config:ro
+    - public-config:/run/public:ro
+    environment:
+      CARD_CONCURRENCY: '4'
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:${WEB_PORT:-8080}}
+    depends_on:
+      exam-operations-migrate:
+        condition: service_completed_successfully
+      broker-setup:
+        condition: service_completed_successfully
+      object-store:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - infra/worker-health.mjs
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+    pull_policy: never
+  sms-simulator: &deliverySimulator
+    image: parikshahub-app:local
+    command: ['node', 'infra/delivery-simulator.mjs']
+    environment:
+      SIM_CHANNEL: sms
+    volumes:
+      - sms-simulator-state:/state
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    pull_policy: never
+  whatsapp-simulator:
+    <<: *deliverySimulator
+    environment:
+      SIM_CHANNEL: whatsapp
+    volumes:
+      - whatsapp-simulator-state:/state
+  department-simulator:
+    <<: *deliverySimulator
+    environment:
+      SIM_CHANNEL: department
+    volumes:
+      - department-simulator-state:/state
+
 volumes:
+  sms-simulator-state:
+  whatsapp-simulator-state:
+  department-simulator-state:
   pg-data: {}
   rabbit-data: {}
   redis-data: {}
@@ -457,3 +624,5 @@ volumes:
   delivery-config: {}
   web-assets: {}
   object-data: {}
+  gateway-config: {}
+  scenario-control-config: {}

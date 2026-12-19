@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import express, { type Express, type ErrorRequestHandler } from 'express';
+import express, { type Express, type ErrorRequestHandler, type Response } from 'express';
 import type pg from 'pg';
 import { z } from 'zod';
 import type { ServiceName } from '@parikshahub/contracts';
 
-export function createApi(service: ServiceName, pool: pg.Pool): Express {
+export function createApi(service: ServiceName, pool: pg.Pool, options:{jsonLimit?:string}={}): Express {
   const app = express();
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
@@ -14,7 +14,7 @@ export function createApi(service: ServiceName, pool: pg.Pool): Express {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     next();
   });
-  app.use(express.json({ limit: '32kb' }));
+  app.use(express.json({ limit: options.jsonLimit??'32kb', verify: (_req, res, buffer) => { (res as Response).locals.rawBody = Buffer.from(buffer); } }));
   app.get('/health/live', (_req, res) => { res.json({ service, status: 'live' }); });
   app.get('/health/ready', async (_req, res) => {
     try { await pool.query('SELECT 1'); res.json({ service, status: 'ready' }); }
@@ -27,7 +27,8 @@ export function startApi(app: Express, pool: pg.Pool, service: ServiceName): voi
   const handler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
     const invalid = error instanceof z.ZodError || (error instanceof SyntaxError && 'body' in error);
     console.error(JSON.stringify({ service, code: invalid ? 'invalid_request' : 'request_failed', traceId: res.locals.traceId }));
-    res.status(invalid ? 422 : 500).json({ code: invalid ? 'invalid_request' : 'internal_error', traceId: res.locals.traceId });
+    const tooLarge=error&&typeof error==='object'&&'status'in error&&error.status===413;
+    res.status(tooLarge?413:invalid ? 422 : 500).json({ code: tooLarge?'request_too_large':invalid ? 'invalid_request' : 'internal_error', traceId: res.locals.traceId });
   };
   app.use(handler);
   const server = app.listen(Number(process.env.PORT ?? 3000), '0.0.0.0', () => console.log(JSON.stringify({ service, code: 'api_started' })));

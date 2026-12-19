@@ -11,6 +11,8 @@ COPY services/results/package.json services/results/package.json
 COPY services/delivery/package.json services/delivery/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY tools/foundation-check/package.json tools/foundation-check/package.json
+COPY tools/scenario-runner/package.json tools/scenario-runner/package.json
+COPY simulators/payment-gateway/package.json simulators/payment-gateway/package.json
 RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile --store-dir /pnpm/store
 COPY . .
 RUN pnpm build

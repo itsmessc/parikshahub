@@ -4,6 +4,11 @@ import { SignJWT } from 'jose';
 import { sql } from 'drizzle-orm';
 import { loginSchema, probeRequestSchema } from '@parikshahub/contracts';
 import { authentication, createApi, database, loadConfig, passwordMatches, requireAdmin, startApi, systemClock, transaction } from '@parikshahub/platform';
+import { candidateRoutes, businessErrors } from './candidates.js';
+import { gatewaySettings } from '../gateway-config.js';
+import { rosterRoutes } from './roster.js';
+import { photoRoutes } from './photos.js';
+import { objectStorage } from '@parikshahub/platform';
 
 const config = await loadConfig();
 const { pool, db } = database(config.databaseUrl);
@@ -50,4 +55,8 @@ app.post('/api/v1/admin/foundation/probes', authenticate, requireAdmin, async (r
   });
   res.status(202).json({ probeId, eventId: outcome.event_id, status: 'accepted' });
 });
+candidateRoutes(app, pool, authenticate, systemClock, (await gatewaySettings()).callbackSecret);
+rosterRoutes(app,pool,authenticate);
+await photoRoutes(app,pool,authenticate,await objectStorage());
+app.use(businessErrors);
 startApi(app, pool, 'applications');

@@ -10,6 +10,9 @@
     "test": "vitest run",
     "check": "pnpm lint && pnpm build && pnpm typecheck && pnpm test",
     "test:foundation": "tsx tools/foundation-check/src/index.ts",
+    "scenario": "tsx tools/scenario-runner/src/index.ts",
+    "allocation:check": "tsx services/exam-operations/src/domain/allocation-check.ts",
+    "allocation:live-check": "tsx tools/scenario-runner/src/allocation.ts",
     "dev:web": "pnpm --filter @parikshahub/web dev"
   },
   "devDependencies": {

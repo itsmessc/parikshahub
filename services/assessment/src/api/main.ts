@@ -1,5 +1,11 @@
-import { createApi, database, loadConfig, startApi } from '@parikshahub/platform';
+import { authentication, objectStorage, createApi, database, loadConfig, startApi } from '@parikshahub/platform';
+import { uploadRoutes } from "./uploads.js";
+import { scoringRoutes } from "./scoring.js";
 const config = await loadConfig();
 const { pool } = database(config.databaseUrl);
-const app = createApi('assessment', pool);
+const app = createApi('assessment', pool, {jsonLimit:'256kb'});
+const storage=await objectStorage();
+await storage.ensureBucket();
+uploadRoutes(app,pool,await authentication(config.publicKeyFile),storage);
+scoringRoutes(app,pool,await authentication(config.publicKeyFile));
 startApi(app, pool, 'assessment');

@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { database, loadConfig, passwordHash } from '@parikshahub/platform';
 import { roles } from '@parikshahub/contracts';
+import { demoExamId } from '@parikshahub/contracts';
 const { pool } = database((await loadConfig()).databaseUrl);
 try {
+  await pool.query("INSERT INTO exams(id,name,application_deadline,fee_paise,currency) VALUES($1,'Synthetic recruitment exam','2030-01-01T00:00:00Z',50000,'INR') ON CONFLICT DO NOTHING", [demoExamId]);
   const hash = await passwordHash('DemoOnly!2026');
   for (const role of roles) {
     const hex = createHash('sha256').update(`demo:${role}`).digest('hex');

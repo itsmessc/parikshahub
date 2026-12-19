@@ -1,4 +1,8 @@
 import { z } from 'zod';
+export * from './payments.js';
+export * from './application-events.js';
+export * from './allocation-events.js';
+export * from './roster.js';
 
 export const serviceNames = ['applications', 'exam-operations', 'assessment', 'results', 'delivery'] as const;
 export type ServiceName = typeof serviceNames[number];
@@ -16,3 +20,6 @@ export const probeEventSchema = z.object({
   payload: z.object({ probeId: z.uuid() }).strict(),
 }).strict();
 export type ProbeEvent = z.infer<typeof probeEventSchema>;
+
+export * from './documents.js';
+export * from './scoring.js';

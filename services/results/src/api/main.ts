@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { authentication, createApi, database, loadConfig, requireAdmin, startApi } from '@parikshahub/platform';
+import { resultRoutes } from "./results.js";
 const config = await loadConfig();
 const { pool } = database(config.databaseUrl);
 const app = createApi('results', pool);
@@ -10,4 +11,5 @@ app.get('/api/v1/admin/foundation/probes/:probeId', authenticate, requireAdmin, 
   if (!result.rowCount) { res.status(404).json({ code: 'probe_pending' }); return; }
   res.json(result.rows[0]);
 });
+resultRoutes(app,pool,authenticate);
 startApi(app, pool, 'results');

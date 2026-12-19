@@ -1,5 +1,10 @@
-import { createApi, database, loadConfig, startApi } from '@parikshahub/platform';
+import { authentication, createApi, database, loadConfig, startApi } from '@parikshahub/platform';
+import { allocationRoutes } from './allocation.js';
+import { cardRoutes } from './cards.js';
+import { objectStorage } from '@parikshahub/platform';
 const config = await loadConfig();
 const { pool } = database(config.databaseUrl);
-const app = createApi('exam-operations', pool);
+const app = createApi('exam-operations', pool,{jsonLimit:'2mb'});
+allocationRoutes(app,pool,await authentication(config.publicKeyFile));
+await cardRoutes(app,pool,await authentication(config.publicKeyFile),await objectStorage());
 startApi(app, pool, 'exam-operations');

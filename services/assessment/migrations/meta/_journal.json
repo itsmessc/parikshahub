@@ -8,6 +8,20 @@
       "when": 1797552000000,
       "tag": "0000_foundation",
       "breakpoints": false
+    },
+    {
+      "when": 1797552001000,
+      "breakpoints": false,
+      "tag": "0001_uploads",
+      "version": "7",
+      "idx": 1
+    },
+    {
+      "idx": 2,
+      "when": 1797552002000,
+      "tag": "0002_scoring",
+      "breakpoints": false,
+      "version": "7"
     }
   ]
 }

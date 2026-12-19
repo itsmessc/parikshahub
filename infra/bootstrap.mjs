@@ -8,7 +8,7 @@ async function keep(path, value) {
   await writeFile(path, value, { mode: 0o644 });
   return value;
 }
-for (const folder of ['bootstrap', 'public', ...owners]) await mkdir(`/config/${folder}`, { recursive: true });
+for (const folder of ['bootstrap', 'public', 'gateway', 'scenario-control', ...owners]) await mkdir(`/config/${folder}`, { recursive: true });
 const rootPassword = await keep('/config/bootstrap/postgres-password', randomBytes(24).toString('hex'));
 const pair = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
 await keep('/config/applications/signing-private.pem', pair.privateKey);
@@ -45,5 +45,23 @@ await writeFile('/config/bootstrap/rabbitmq-definitions.json', JSON.stringify({
 }));
 const storageKey = await keep('/config/bootstrap/storage-key', randomBytes(12).toString('hex'));
 const storageSecret = await keep('/config/bootstrap/storage-secret', randomBytes(24).toString('hex'));
-await writeFile('/config/bootstrap/s3.json', JSON.stringify({ identities: [{ name: 'bootstrap_admin', credentials: [{ accessKey: storageKey, secretKey: storageSecret }], actions: ['Admin', 'Read', 'Write', 'List', 'Tagging'] }] }));
+const storageIdentities = [{ name: 'bootstrap_admin', credentials: [{ accessKey: storageKey, secretKey: storageSecret }], actions: ['Admin', 'Read', 'Write', 'List', 'Tagging'] }];
+for(const owner of owners){
+ const accessKeyId=await keep(`/config/${owner}/storage-key`,randomBytes(12).toString('hex'));
+ const secretAccessKey=await keep(`/config/${owner}/storage-secret`,randomBytes(24).toString('hex'));
+ const bucket=`parikshahub-${owner}`;
+ storageIdentities.push({name:owner,credentials:[{accessKey:accessKeyId,secretKey:secretAccessKey}],actions:[...['Admin','Read','Write','List','Tagging'].map(action=>`${action}:${bucket}`),...(owner==='exam-operations'?['Read:parikshahub-applications']:[])]});
+ await writeFile(`/config/${owner}/storage.json`,JSON.stringify({endpoint:'http://object-store:9000',bucket,accessKeyId,secretAccessKey}));
+}
+await writeFile('/config/bootstrap/s3.json',JSON.stringify({identities:storageIdentities}));
+const profileToken=await keep('/config/applications/operations-token',randomBytes(32).toString('hex'));
+await writeFile('/config/exam-operations/applications-token',profileToken);
+await keep('/config/exam-operations/card-signing-key',randomBytes(32).toString('hex'));
+const gatewayPassword = await keep('/config/gateway/db-password', randomBytes(24).toString('hex'));
+const apiToken = await keep('/config/gateway/api-token', randomBytes(32).toString('hex'));
+const controlToken = await keep('/config/gateway/control-token', randomBytes(32).toString('hex'));
+const callbackSecret = await keep('/config/gateway/callback-secret', randomBytes(32).toString('hex'));
+await writeFile('/config/gateway/gateway.json', JSON.stringify({ databaseUrl: `postgresql://payment_gateway:${gatewayPassword}@postgres:5432/payment_gateway`, apiToken, controlToken, callbackSecret }));
+await writeFile('/config/applications/gateway.json', JSON.stringify({ url: 'http://payment-gateway:3000', apiToken, callbackSecret }));
+await writeFile('/config/scenario-control/gateway.json', JSON.stringify({ controlToken }));
 console.log(JSON.stringify({ code: 'bootstrap_ready', owners: owners.length, credentialsLogged: false, postgresPasswordPresent: Boolean(rootPassword) }));

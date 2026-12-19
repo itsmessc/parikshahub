@@ -11,13 +11,15 @@
     "@parikshahub/contracts": "workspace:*",
     "@parikshahub/platform": "workspace:*",
     "drizzle-orm": "0.45.1",
+    "express": "5.1.0",
+    "jose": "6.1.2",
+    "pdf-lib": "1.17.1",
     "pg": "8.16.3",
-    "zod": "4.1.13",
-    "jose": "6.1.2"
+    "zod": "4.1.13"
   },
   "devDependencies": {
-    "@types/pg": "8.15.6",
+    "@types/amqplib": "0.10.7",
     "@types/express": "5.0.5",
-    "@types/amqplib": "0.10.7"
+    "@types/pg": "8.15.6"
   }
 }

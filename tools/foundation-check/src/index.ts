@@ -42,6 +42,16 @@ try {
     return responses.every(x => x.ok) ? true : undefined;
   });
   const admin = await login('board-admin@demo.local');
+  const document = await request('/');
+  assert.equal(document.status, 200);
+  const markup = await document.text();
+  const script = markup.match(/<script\b[^>]*src="([^"]+)"/)?.[1];
+  const style = markup.match(/<link\b[^>]*href="([^"]+\.css)"/)?.[1];
+  assert.ok(script); assert.ok(style);
+  const javascript = await request(script); const stylesheet = await request(style);
+  assert.equal(javascript.status, 200); assert.match(javascript.headers.get('content-type') ?? '', /javascript/);
+  assert.equal(stylesheet.status, 200); assert.match(stylesheet.headers.get('content-type') ?? '', /text\/css/);
+  evidence.push('frontend module and stylesheet served with browser-compatible MIME types');
   const candidate = await login('candidate@demo.local');
   assert.equal((await request('/api/v1/admin/foundation/probes', undefined, { probeId: randomUUID() })).status, 401);
   assert.equal((await request('/api/v1/admin/foundation/probes', candidate, { probeId: randomUUID() })).status, 403);
@@ -112,7 +122,7 @@ try {
     const {pool:p}=database(u.toString());try{await p.query('SELECT 1');process.exit(1)}catch(e){if(e.code!=='42501')throw e;console.log('database isolation enforced')}finally{await p.end()}`;
   assert.match(docker('exec', appsApi, 'node', '--input-type=module', '-e', isolationScript), /isolation enforced/);
   evidence.push('applications runtime credential denied results database access');
-  console.log(JSON.stringify({ status: 'passed', suite: 'foundation', checks: evidence, assessmentScenarios: 'not implemented' }, null, 2));
+  console.log(JSON.stringify({ status: 'passed', suite: 'foundation', checks: evidence, assessmentScenarios: 'not exercised here; use scenario-runner' }, null, 2));
 } finally {
   if (faultCreated) { try { docker('rm', '-f', faultName); } catch { /* retain original error */ } }
   for (const worker of [resultsWorker, appsWorker]) { try { docker('start', worker); } catch { /* retain original error */ } }

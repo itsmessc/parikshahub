@@ -7,12 +7,14 @@ export const probeQueue = 'results.foundation.v1';
 
 export async function openBroker(url: string) {
   const connection = await amqp.connect(url);
+  let closing = false;
   // Exit on disconnect; Compose restarts the process. State remains in PostgreSQL.
   connection.on('error', () => console.error(JSON.stringify({ code: 'broker_connection_failed' })));
-  connection.on('close', () => process.exit(1));
+  connection.on('close', () => { if (!closing) process.exit(1); });
   const channel = await connection.createConfirmChannel();
   channel.on('error', () => console.error(JSON.stringify({ code: 'broker_channel_failed' })));
-  return { connection, channel };
+  const close = async () => { closing = true; await channel.close(); await connection.close(); };
+  return { connection, channel, close };
 }
 export async function publishConfirmed(channel: ConfirmChannel, target: string, key: string, body: Buffer, headers: Record<string, unknown> = {}): Promise<void> {
   await new Promise<void>((resolve, reject) => {
