@@ -18,12 +18,12 @@ export function CandidateResultPage(){
   {result.isPending&&<p role="status">Checking your result.</p>}
   {result.isError&&<p role="alert">Could not check your result. Please try again.</p>}
   {row===null&&<p role="status">There is no published result for this examination yet.</p>}
-  {row&&<article className="panel"><h2>Revision {row.version}</h2><p>{row.reason}</p>
-    <dl className="detail-list"><div><dt>Raw marks</dt><dd>{row.rawQuarterUnits/4}</dd></div>
+  {row&&<article className="panel feature-panel"><div className="panel-heading"><h2>Revision {row.version}</h2><span className="status-label success">Published</span></div><p>{row.reason}</p>
+    <dl className="detail-list result-summary"><div><dt>Raw marks</dt><dd>{row.rawQuarterUnits/4}</dd></div>
     <div><dt>Normalised marks</dt><dd>{(row.normalisedCents/100).toFixed(2)}</dd></div>
     <div><dt>Merit rank</dt><dd>{row.rank}</dd></div><div><dt>Wrong answers</dt><dd>{row.wrong}</dd></div></dl>
-    {row.prior&&<><h3>What changed</h3><p>Previous revision: {row.prior.rawQuarterUnits/4} raw marks, {(row.prior.normalisedCents/100).toFixed(2)} normalised marks, rank {row.prior.rank}.</p>
-      <ul>{row.changes.map(change=><li key={change.question}>Question {change.question}: {change.before/4} to {change.after/4} marks</li>)}</ul></>}
+    {row.prior&&<div className="notice"><h3>What changed</h3><p>Previous revision: {row.prior.rawQuarterUnits/4} raw marks, {(row.prior.normalisedCents/100).toFixed(2)} normalised marks, rank {row.prior.rank}.</p>
+      <ul>{row.changes.map(change=><li key={change.question}>Question {change.question}: {change.before/4} to {change.after/4} marks</li>)}</ul></div>}
   </article>}
  </section>;
 }
@@ -50,11 +50,11 @@ function Revisions({token,examId}:{token:string;examId:string}){
   }catch(error){setStatus(error instanceof ApiError?error.message:'Unable to schedule this result.');}
   finally{setBusy(false);}
  }
- return <article className="panel">
+ return <article className="panel feature-panel">
   {query.isPending&&<p role="status">Checking prepared revisions.</p>}
   {query.isError&&<p role="alert">Unable to load revisions.</p>}
   {query.data?.revisions.length===0&&<p>No complete scoring revision is ready.</p>}
-  {query.data?.revisions.map(row=><section key={row.id}><h2>Revision {row.version}</h2><p>{row.count} verified results</p>
+  {query.data?.revisions.map(row=><section className="revision-item" key={row.id}><div className="panel-heading"><h2>Revision {row.version}</h2><span className={row.releaseAt?"status-label success":"status-label attention"}>{row.releaseAt?"Release scheduled":"Awaiting release"}</span></div><p>{row.count} verified results</p>
    {row.releaseAt?<p>Release: {new Date(row.releaseAt).toLocaleString()}</p>:<form onSubmit={event=>{void submit(event,row.version);}}>
     <label>Release time in your local timezone<input type="datetime-local" name="releaseAt" required/></label>
     <button disabled={busy}>Schedule release</button></form>}

@@ -18,7 +18,7 @@ function CardStatus({subject,examId,token}:{subject:string;examId:string;token:s
  const [error,setError]=useState('');
  const path='/me/admit-card?examId='+encodeURIComponent(examId);
  const card=useQuery({queryKey:['admit-card',subject,examId],queryFn:()=>api<{status:string}>(path,token),refetchInterval:5000});
- const status=card.data?.status;
+ const status=card.isError?undefined:card.data?.status;
  async function download(){
   setBusy(true);setError('');
   try{
@@ -30,7 +30,8 @@ function CardStatus({subject,examId,token}:{subject:string;examId:string;token:s
   }catch{setError('The card could not be downloaded. Check its status and try again.');void card.refetch();}
   finally{setBusy(false);}
  }
- return <article className="panel" aria-busy={card.isPending}>
+ return <article className="panel feature-panel" aria-busy={card.isPending}>
+  <div className="panel-heading"><h2>Download your admit card</h2><span className={status==="ready"?"status-label success":status==="revoked"||status==="failed"?"status-label problem":"status-label attention"}>{status==="ready"?"Ready":status==="revoked"?"Revoked":status==="failed"?"Failed":card.isError?"Unavailable":"Pending"}</span></div>
   <p role="status">{card.isPending?'Checking your card.':card.isError?'Card status is temporarily unavailable.':status==='ready'?'Your admit card is ready.':status==='revoked'?'This admit card has been revoked.':status==='failed'?'The card could not be generated.':'Your admit card is not ready yet.'}</p>
   {status==='ready'&&<button disabled={busy} onClick={()=>{void download();}}>{busy?'Downloading…':'Download PDF'}</button>}
   {error&&<p role="alert">{error}</p>}
@@ -45,7 +46,7 @@ export function VerifyCardPage(){
   return response.json() as Promise<{validity:string}>;
  }});
  const status=query.data?.validity;
- return <section className="panel"><h1>Admit card verification</h1><p role="status">
+ return <section className="panel feature-panel"><h1>Admit card verification</h1><p role="status">
   {!token?'Open the link from an admit card QR code.':query.isPending?'Checking credential.':query.isError?'Verification temporarily unavailable.':status==='valid'?'Credential is valid.':status==='unavailable'?'Credential is not ready to verify.':'Credential is not valid.'}
  </p></section>;
 }
@@ -75,7 +76,7 @@ function CardRun({examId,token}:{examId:string;token:string}){
   }catch(error){setError(error instanceof ApiError?error.message:'The card run could not be started.');}
   finally{setBusy(false);}
  }
- return <article className="panel">
+ return <article className="panel feature-panel">
   {run.isPending&&<p role="status">Checking card run.</p>}
   {run.isError&&<p role="alert">Could not check this examination.</p>}
   {run.data===null&&<><p>Complete and activate seat allocation before starting a card run.</p><button disabled={busy} onClick={()=>{void begin();}}>{busy?'Starting…':'Generate using synthetic venue and schedule'}</button></>}

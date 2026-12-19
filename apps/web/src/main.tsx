@@ -58,11 +58,37 @@ function Login() {
 function Overview() {
   const { session } = useSession();
   const admin = session?.role === 'board-admin';
-  return <section><div className="page-heading"><p className="eyebrow">{admin ? 'Board workspace' : 'Examination portal'}</p><h1>{admin ? 'Bring the next step into focus.' : 'Your next step starts here.'}</h1><p>{admin ? 'Prepare your eligible roster and publish a complete seat allocation.' : 'A simple place to manage your examination application and allocation.'}</p></div>
-    <div className="content-grid"><article className="panel"><h2>{admin ? 'Manage seat allocation' : 'Application and fee status'}</h2><p>{admin ? 'Choose an examination, review its roster and allocate seats when all records are ready.' : 'Submit your details and district preferences, then check your fee confirmation.'}</p><Link className="button" to={admin ? '/admin/allocation' : session ? '/candidate/application' : '/login'}>{admin ? 'Open allocation' : session ? 'View application' : 'Sign in to continue'} →</Link></article>
-      <aside className="side-note"><p className="eyebrow">What’s available</p><h2>Application to allocation.</h2><p>Applications, simulated fee payments and seat allocation are available in this demonstration. Admit cards are available after generation; candidate results appear after release.</p>{session?.role === 'candidate' && <Link to="/candidate/seat">View your seat →</Link>}</aside></div>
+  const steps = admin
+    ? [
+        { number: '01', title: 'Seat allocation', description: 'Review the eligible roster and prepare a complete, compatible seat plan.', href: '/admin/allocation', label: 'Open allocation' },
+        { number: '02', title: 'Admit cards', description: 'Generate examination cards and follow readiness as the worker runs.', href: '/admin/admit-cards', label: 'Manage admit cards' },
+        { number: '03', title: 'Result publication', description: 'Review prepared score revisions and schedule when candidates can see them.', href: '/admin/results', label: 'Open results' },
+      ]
+    : [
+        { number: '01', title: 'Application and fee status', description: 'Submit your details and preferences, then check your fee confirmation.', href: '/candidate/application', label: 'View application' },
+        { number: '02', title: 'Seat and admit card', description: 'See your confirmed centre and session and download your card when it is ready.', href: '/candidate/seat', label: 'View your seat' },
+        { number: '03', title: 'Your result', description: 'See published marks, merit rank and the explanation for any revision.', href: '/candidate/result', label: 'View your result' },
+      ];
+  return <section aria-label={admin ? 'Board workspace' : 'Examination portal'}>
+    <div className="portal-hero">
+      <div>
+        <p className="eyebrow">{admin ? 'Board workspace' : 'Examination portal'}</p>
+        <h1>{admin ? 'The examination, at a glance.' : 'Your examination journey.'}</h1>
+        <p>{admin ? 'Manage a fair allocation, issue admit cards, and release complete results.' : 'Apply, find your seat, and check your result, all in one place.'}</p>
+      </div>
+      {!session && <Link className="button hero-action" to="/login">Sign in to continue</Link>}
+      {admin && <Link className="button hero-action" to="/system">System health</Link>}
+    </div>
+    <div className="portal-steps">
+      {steps.map(step => <article key={step.number} className="panel portal-step">
+        <div className="portal-step-number" aria-hidden="true">{step.number}</div>
+        <h2>{step.title}</h2><p>{step.description}</p>
+        {session && <Link to={step.href}>{step.label} <span aria-hidden="true">↗</span></Link>}
+      </article>)}
+    </div>
   </section>;
 }
+
 function SystemPage() {
   const { session } = useSession();
   return session?.role === 'board-admin' ? <Status/> : <p>Sign in as a board administrator to view system health.</p>;
