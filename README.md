@@ -84,7 +84,7 @@ Local demo emails: candidate@demo.local, board-admin@demo.local, finance@demo.lo
 
 ## Documentation
 
-The docs/ directory is temporarily Git-ignored by request. The links below work in the local workspace; these documents are not included in this commit.
+The authored documents below are tracked and included in a clean clone. Private inputs, scratch notes and generated artifacts are excluded.
 
 - [Requirements and unresolved policies](docs/requirements.md)
 - [Foundation walkthrough and actual verification](docs/foundation.md)
@@ -106,16 +106,22 @@ The local payment simulator stores its own records and exposes failure controls 
 
 The legacy projection-only allocation interface is enabled only by LOCAL_DEMO_CONTROLS=true on the operations API for compatibility checks. Disable local controls on both applications and operations before public deployment; normal allocation requires a sealed roster.
 
-### Minimum workflow checks after local startup
+### Docker-only reviewer workflow
 
-- With Docker Compose, run scenarios 1 and 2 using the commands above.
-- On a host with Node and pnpm, run scenario 4 against a fresh synthetic exam from scenario 2: `pnpm scenario --scenario 4 --exam-id <synthetic-exam-id>`. It intentionally kills the local card worker. Start only on isolated synthetic fixtures.
-- `pnpm scenario --scenario 7` checks interrupted/resumed chunks and duplicate/conflicting submissions via two authorised local demo identities.
-- `pnpm scenario --scenario 10` creates a fresh four-candidate, two-shift synthetic examination; checks frozen input, revised key, release timing and candidate-only results; then reports bounded warm lookup timings.
-- These are reduced-scale checks. See [scenario evidence](docs/scenarios.md) for measured runs and [known limitations](docs/solution.md) before quoting any result.
+Run from the checkout with Docker Compose v2. Host Node or pnpm is not required. Start with a dedicated synthetic project, especially for the fault checks. Set WEB_PORT to a different port if 8080 is taken.
 
-Candidate pages: Application, My seat, Admit card, My result. Board admin pages: Seat allocation, Admit cards, Results and System health. The QR page returns validity only. Upload, scoring fixture and exact scenario APIs are in the [API reference](docs/openapi.yaml).
+    docker compose up --build --wait --wait-timeout 210
+    docker compose --profile checks build tests scenario-runner
+    docker compose --profile checks run --rm tests
+    docker compose --profile checks run --rm foundation-check
+    docker compose --profile checks run --rm scenario-runner --scenario 1 --seed 42
+    docker compose --profile checks run --rm scenario-runner --scenario 2 --profile small --seed 42
+    docker compose --profile checks run --rm scenario-runner --scenario 4 --exam-id <exam-id-from-scenario-2>
+    docker compose --profile checks run --rm scenario-runner --scenario 7
+    docker compose --profile checks run --rm scenario-runner --scenario 10 --journey
 
-Default browser address: http://localhost:8080. To test another local project without taking that port, set WEB_PORT and use a different Compose project name. Set BASE_URL to the matching localhost URL when running scenario scripts from the host.
+Copy the examId printed by scenario 2 into scenario 4. Use a fresh exam for each card run. Fault runners mount the local Docker socket and deliberately stop or kill only predictable workers in their matching Compose project. Use these commands only for an isolated local demo that you control. A Docker socket grants broad daemon access; do not run the checks on shared or production hosts.
 
-For a single synthetic candidate path from application through the published revision, run `pnpm scenario --scenario 10 --journey`. The output includes a synthetic candidate email to use with the documented demo password. Use the separate scenario 4 evidence for the worker-crash demonstration.
+Scenario 10 prints the walkthrough candidate login and runs 160 authenticated warm result lookups with eight concurrent clients. This is the bounded result-lookup smoke, not a production-capacity threshold. See the scenario matrix for measured scales and limitations.
+
+For a custom Compose project, insert the same -p <project-name> before every subcommand. The web gateway is at http://localhost:8080 unless overridden using WEB_PORT. Admin: Allocation, Admit cards, Results and System health. Candidate: Application, My seat, Admit card and My result.
