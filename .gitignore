@@ -1,8 +1,38 @@
 # Local working plans; never part of the public submission.
 /.local-planning/
 
-# Keep documentation local until its inclusion is decided.
-/docs/
+# Authored assessment documentation. Other files under docs remain ignored.
+/docs/*
+!/docs/allocation.md
+!/docs/architecture.md
+!/docs/backend.md
+!/docs/engineering-rules.md
+!/docs/events.md
+!/docs/foundation.md
+!/docs/frontend.md
+!/docs/operations.md
+!/docs/payments.md
+!/docs/requirements.md
+!/docs/scenarios.md
+!/docs/solution.md
+!/docs/openapi.yaml
+!/docs/decisions/
+/docs/decisions/*
+!/docs/decisions/README.md
+!/docs/decisions/001-monorepo-and-service-boundaries.md
+!/docs/decisions/002-storage-and-messaging.md
+!/docs/decisions/003-reliable-processing.md
+!/docs/decisions/004-allocation-policy.md
+!/docs/decisions/005-scoring-and-publication.md
+!/docs/decisions/006-external-effects-and-security.md
+!/docs/decisions/007-frontend-and-testing.md
+!/docs/decisions/008-foundation-runtime.md
+!/docs/decisions/009-applications-and-payments.md
+!/docs/decisions/010-allocation-core.md
+!/docs/decisions/011-live-allocation.md
+!/docs/decisions/012-sealed-bulk-allocation.md
+!/docs/decisions/013-human-readable-interface.md
+!/docs/decisions/014-admit-card-artifacts.md
 
 # Dependencies and build output
 node_modules/

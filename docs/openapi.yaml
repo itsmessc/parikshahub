@@ -1,0 +1,1691 @@
+openapi: 3.1.0
+info:
+  title: ParikshaHub planned API contracts
+  version: 0.3.0-sealed-allocation
+  description: Foundation, applications/payments and sealed bulk allocation implemented.
+    Other exam operations remain planned.
+servers:
+- url: /api/v1
+tags:
+- name: Identity
+- name: Candidate
+- name: Administration
+- name: Department
+- name: Public
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate a synthetic demo role
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: 15-minute signed bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      security: []
+      tags:
+      - Identity
+  /me/application:
+    get:
+      summary: Read only own application
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: Successful durable response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters: &id001
+      - name: examId
+        in: query
+        schema:
+          type: string
+          format: uuid
+          default: 20260000-0000-4000-a000-000000000001
+    put:
+      summary: Freeze candidate application; same normalised body is idempotent
+      x-implementation-status: implemented
+      responses:
+        '201':
+          description: Successful durable response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationSaved'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Identical submission already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationSaved'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationRequest'
+  /me/payment-intents:
+    post:
+      summary: Create or reuse the one exam-fee intent for this application
+      x-implementation-status: implemented
+      responses:
+        '202':
+          description: Successful durable response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAccepted'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentRequest'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[\w:.-]{1,128}$
+  /me/payment-status:
+    get:
+      summary: Own fee status; timeout means pending, never a new charge
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: Successful durable response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentStatus'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters: *id001
+  /me/photo:
+    put:
+      tags:
+      - Candidate
+      summary: Complete validated private photo update and increment version
+      responses:
+        '202':
+          description: Planned update and card regeneration status
+      x-implementation-status: planned
+  /me/admit-card:
+    get:
+      tags:
+      - Candidate
+      summary: Read only the signed-in candidate's card status
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      x-implementation-status: implemented; see scenario matrix for verification
+      parameters:
+      - name: examId
+        in: query
+        required: true
+        schema:
+          type: string
+  /me/admit-card/download:
+    get:
+      tags:
+      - Candidate
+      summary: Download a verified candidate-owned PDF
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      x-implementation-status: implemented; see scenario matrix for verification
+      parameters:
+      - name: examId
+        in: query
+        required: true
+        schema:
+          type: string
+  /me/result:
+    get:
+      tags:
+      - Candidate
+      summary: Read only the signed-in candidate's newest released result
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      x-implementation-status: implemented; see scenario matrix for verification
+      parameters:
+      - name: examId
+        in: query
+        required: true
+        schema:
+          type: string
+  /me/result/revisions:
+    get:
+      tags:
+      - Candidate
+      summary: Own published revision history and reasons
+      responses:
+        '200':
+          description: Planned revision history
+      x-implementation-status: planned
+  /me/objections:
+    post:
+      tags:
+      - Candidate
+      summary: Planned paid objection against a provisional question/key version
+      responses:
+        '202':
+          description: Planned objection/payment intent
+      x-implementation-status: planned
+  /verify/{token}:
+    get:
+      tags:
+      - Public
+      security: []
+      summary: Online validity only; no personal data
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Planned valid or invalid credential state
+        '503':
+          description: Verification authority unavailable
+      x-implementation-status: planned
+  /admin/allocation-runs:
+    post:
+      summary: Queue allocation from exact sealed roster; legacy <=5000 projection
+        form is integration-only
+      x-implementation-status: implemented
+      description: Bulk maximum 900000 members; status reports phase, copiedCount,
+        stagedCount and expectedCount. Only complete validated runs activate. Identical
+        independent reruns preserve the active revision.
+      parameters: []
+      responses:
+        '202':
+          description: Success; see docs/allocation.md for fields
+        '401':
+          description: Authentication required
+        '403':
+          description: Role forbidden
+        '409':
+          description: Versions conflict, cohort incomplete, profile limit, or active
+            capacity protected
+        '422':
+          description: Invalid input
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - $ref: '#/components/schemas/SealedAllocationRunRequest'
+              - $ref: '#/components/schemas/AllocationRunRequest'
+  /admin/runs/{runId}:
+    get:
+      tags:
+      - Administration
+      summary: Durable progress, expected counts and failure diagnostics
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Planned owner-routed run status
+      x-implementation-status: planned
+  /admin/answer-key-versions:
+    post:
+      tags:
+      - Administration
+      summary: Create immutable answer-key version and request finalisation
+      responses:
+        '202':
+          description: Planned key and rescore workflow references
+      x-implementation-status: planned
+  /admin/publication-schedule:
+    put:
+      tags:
+      - Administration
+      summary: Set release time without bypassing readiness
+      responses:
+        '200':
+          description: Planned schedule and blockers
+      x-implementation-status: planned
+  /uploads:
+    post:
+      tags:
+      - Administration
+      summary: Open a hub-owned resumable upload
+      responses:
+        '201':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      x-implementation-status: implemented; see scenario matrix for verification
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+  /uploads/{uploadId}:
+    get:
+      tags:
+      - Administration
+      summary: Read persisted parts owned by the signed-in hub
+      parameters:
+      - name: uploadId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      x-implementation-status: implemented; see scenario matrix for verification
+  /uploads/{uploadId}/complete:
+    post:
+      tags:
+      - Administration
+      summary: Assemble verified parts and register one canonical sheet revision
+      parameters:
+      - name: uploadId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      x-implementation-status: implemented; see scenario matrix for verification
+  /departments/me/selections:
+    get:
+      tags:
+      - Department
+      summary: Own published selections and current revision
+      responses:
+        '200':
+          description: Planned scoped selection list
+      x-implementation-status: planned
+  /departments/me/revisions:
+    get:
+      tags:
+      - Department
+      summary: Catch up own revision history after downtime
+      responses:
+        '200':
+          description: Planned paginated department revisions
+      x-implementation-status: planned
+  /integrations/payment/callback:
+    post:
+      summary: Verify timestamp/raw-body HMAC, persist observation and confirm once
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: Successful durable response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallbackReceipt'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentObservation'
+      security:
+      - gatewaySignature: []
+      parameters:
+      - name: X-Gateway-Timestamp
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]+$
+      description: Signature is hex HMAC-SHA256(secret, timestamp + dot + exact raw
+        UTF-8 body); timestamps within 300 seconds. Each retry signs with fresh transport
+        time and preserves observationId/body.
+  /department-receiver/selection-events:
+    post:
+      tags:
+      - Department
+      summary: Planned simulator receiver; hosted by department, outside platform
+        API
+      description: Documented here as a receiver contract placeholder. In implementation
+        use an operation server URL for the department simulator and fully describe
+        X-Event-Id, X-Key-Id, X-Timestamp, X-Signature and exact body schema.
+      security:
+      - departmentSignature: []
+      responses:
+        '200':
+          description: Verified event persisted or already processed
+      x-implementation-status: planned
+  /me:
+    get:
+      summary: Read verified subject and role
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: Own token identity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Identity'
+        '401':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /admin/foundation/probes:
+    post:
+      summary: 'Board-admin only: accept idempotent diagnostic probeId'
+      x-implementation-status: implemented
+      responses:
+        '202':
+          description: Durably saved probe and outbox event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProbeAccepted'
+        '401':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProbeRequest'
+  /admin/foundation/probes/{probeId}:
+    get:
+      summary: 'Board-admin only: read results-owned diagnostic receipt'
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: Local results projection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProbeReceipt'
+        '401':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Safe structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: probeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /health/{service}/{kind}:
+    get:
+      summary: Actual proxy health endpoints; ready checks API and its database only
+      x-implementation-status: implemented
+      servers:
+      - url: /
+      security: []
+      parameters:
+      - name: service
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - applications
+          - exam-operations
+          - assessment
+          - results
+          - delivery
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - live
+          - ready
+      responses:
+        '200':
+          description: Service live or database ready
+        '503':
+          description: Database unavailable
+  /admin/payments/{paymentId}/audit:
+    get:
+      summary: 'Board-admin or finance: own service money audit counts'
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: Successful durable response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAudit'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /admin/demo/candidates:
+    post:
+      summary: 'Local demo controls only: seed synthetic candidate; board-admin required'
+      x-implementation-status: implemented
+      responses:
+        '201':
+          description: Successful durable response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandidateCreated'
+        '401':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Structured error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DemoCandidate'
+      description: Available only when LOCAL_DEMO_CONTROLS=true. Password is the documented
+        demo-only password. Disable for public deployment.
+  /admin/exams/{examId}/seat-pools:
+    put:
+      summary: 'Board admin: set pre-activation disjoint seat pools'
+      x-implementation-status: implemented
+      description: Verified through the small live allocation integration checker.
+        Up to 5000 applicants; full source-roster sealing and 900k live testing are
+        not implemented.
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success; see docs/allocation.md for fields
+        '401':
+          description: Authentication required
+        '403':
+          description: Role forbidden
+        '409':
+          description: Versions conflict, cohort incomplete, profile limit, or active
+            capacity protected
+        '422':
+          description: Invalid input
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - pools
+              additionalProperties: false
+              properties:
+                pools:
+                  type: array
+                  minItems: 1
+                  maxItems: 6000
+                  items:
+                    $ref: '#/components/schemas/SeatPool'
+  /admin/exams/{examId}/allocation-inputs:
+    get:
+      summary: 'Board admin: projected eligible/unresolved counts and input versions'
+      x-implementation-status: implemented
+      description: Verified through the small live allocation integration checker.
+        Up to 5000 applicants; full source-roster sealing and 900k live testing are
+        not implemented.
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success; see docs/allocation.md for fields
+        '401':
+          description: Authentication required
+        '403':
+          description: Role forbidden
+        '409':
+          description: Versions conflict, cohort incomplete, profile limit, or active
+            capacity protected
+        '422':
+          description: Invalid input
+  /admin/allocation-runs/{runId}:
+    get:
+      summary: 'Board admin: run state, manifest counts and digests'
+      x-implementation-status: implemented
+      description: Verified through the small live allocation integration checker.
+        Up to 5000 applicants; full source-roster sealing and 900k live testing are
+        not implemented.
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success; see docs/allocation.md for fields
+        '401':
+          description: Authentication required
+        '403':
+          description: Role forbidden
+        '409':
+          description: Versions conflict, cohort incomplete, profile limit, or active
+            capacity protected
+        '422':
+          description: Invalid input
+  /me/seat:
+    get:
+      summary: 'Candidate: own seat through active allocation pointer'
+      x-implementation-status: implemented
+      description: Verified through the small live allocation integration checker.
+        Up to 5000 applicants; full source-roster sealing and 900k live testing are
+        not implemented.
+      parameters:
+      - name: examId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Success; see docs/allocation.md for fields
+        '401':
+          description: Authentication required
+        '403':
+          description: Role forbidden
+        '409':
+          description: Versions conflict, cohort incomplete, profile limit, or active
+            capacity protected
+        '422':
+          description: Invalid input
+  /admin/demo/exams:
+    post:
+      summary: 'Local demo controls and board-admin only: isolated synthetic exam'
+      x-implementation-status: implemented
+      description: Verified through the small live allocation integration checker.
+        Up to 5000 applicants; full source-roster sealing and 900k live testing are
+        not implemented.
+      parameters: []
+      responses:
+        '201':
+          description: Success; see docs/allocation.md for fields
+        '401':
+          description: Authentication required
+        '403':
+          description: Role forbidden
+        '409':
+          description: Versions conflict, cohort incomplete, profile limit, or active
+            capacity protected
+        '422':
+          description: Invalid input
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - examId
+              additionalProperties: false
+              properties:
+                examId:
+                  type: string
+                  format: uuid
+  /admin/source-exams/{examId}/roster-seal:
+    post:
+      summary: Close source roster and enqueue immutable pages; rejects pending payments
+        or incomplete fixture jobs
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      responses:
+        '202':
+          description: Durable status or accepted work; acceptance is not completion
+        '401':
+          description: Authentication required
+        '403':
+          description: Board administrator required
+        '409':
+          description: Closed inputs, unresolved payments, incomplete manifest or
+            version conflict
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema: &id002
+          type: string
+          format: uuid
+    get:
+      summary: 'Source seal status: id, building/sealed/failed, expectedCount, publishedCount,
+        pageCount, digest'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Durable status or accepted work; acceptance is not completion
+        '401':
+          description: Authentication required
+        '403':
+          description: Board administrator required
+        '409':
+          description: Closed inputs, unresolved payments, incomplete manifest or
+            version conflict
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema: *id002
+  /admin/demo/exams/{examId}/seed-roster:
+    post:
+      summary: 'LOCAL_DEMO_CONTROLS only: enqueue seeded synthetic waiver source cohort'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      responses:
+        '202':
+          description: Durable status or accepted work; acceptance is not completion
+        '401':
+          description: Authentication required
+        '403':
+          description: Board administrator required
+        '409':
+          description: Closed inputs, unresolved payments, incomplete manifest or
+            version conflict
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - count
+              - seed
+              additionalProperties: false
+              properties:
+                count:
+                  type: integer
+                  minimum: 1
+                  maximum: 900000
+                seed:
+                  type: integer
+                  minimum: 0
+                  maximum: 1000000
+    get:
+      summary: 'Local fixture status: total, cursor, queued/running/complete'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Durable status or accepted work; acceptance is not completion
+        '401':
+          description: Authentication required
+        '403':
+          description: Board administrator required
+        '409':
+          description: Closed inputs, unresolved payments, incomplete manifest or
+            version conflict
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema: *id002
+  /admin/exams/{examId}/rosters/{rosterId}:
+    get:
+      summary: 'Exact manifest receipt readiness: id, ready, expectedCount, pages,
+        members'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Durable status or accepted work; acceptance is not completion
+        '401':
+          description: Authentication required
+        '403':
+          description: Board administrator required
+        '409':
+          description: Closed inputs, unresolved payments, incomplete manifest or
+            version conflict
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema: *id002
+      - name: rosterId
+        in: path
+        required: true
+        schema: *id002
+  /admin/allocation-runs/{runId}/audit:
+    get:
+      summary: 'Persisted plan audit: assignmentCount, incompatible, overfilled, digest,
+        activeRunId'
+      x-implementation-status: implemented
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Durable status or accepted work; acceptance is not completion
+        '401':
+          description: Authentication required
+        '403':
+          description: Board administrator required
+        '409':
+          description: Closed inputs, unresolved payments, incomplete manifest or
+            version conflict
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema: *id002
+  /me/exams:
+    get:
+      summary: 'Candidate examination names: common demo exam and own applications
+        only (maximum 100)'
+      security:
+      - bearerAuth: []
+      x-implementation-status: implemented
+      responses:
+        '200':
+          description: Object with exams array containing id and name only
+        '401':
+          description: Authentication required
+        '403':
+          description: Candidate role required
+  /admin/source-exams:
+    get:
+      summary: Board-admin examination catalog; up to 50 rows and nextCursor
+      security:
+      - bearerAuth: []
+      x-implementation-status: implemented
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 'exams: id and name; nextCursor UUID or null'
+        '401':
+          description: Authentication required
+        '403':
+          description: Board admin required
+        '422':
+          description: Invalid cursor
+  /uploads/{uploadId}/parts/{part}:
+    put:
+      summary: Store a size-bounded part after a SHA-256 check
+      x-implementation-status: implemented; see scenario matrix for verification
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      parameters:
+      - name: uploadId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: part
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Content-SHA256
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+  /admin/sheet-ingestion/{examId}:
+    get:
+      summary: Count canonical revisions, distinct objects and quarantined conflicts
+      x-implementation-status: implemented; see scenario matrix for verification
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema:
+          type: string
+  /admin/scoring/{examId}/synthetic-cohort:
+    put:
+      summary: Freeze the bounded local cohort and attendance decisions
+      x-implementation-status: implemented; see scenario matrix for verification
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema:
+          type: string
+  /admin/scoring/{examId}/runs:
+    post:
+      summary: Score all required sheets under a new immutable 150-question key
+      x-implementation-status: implemented; see scenario matrix for verification
+      responses:
+        '202':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema:
+          type: string
+  /admin/results/{examId}:
+    get:
+      summary: Read complete revision and release metadata as a board administrator
+      x-implementation-status: implemented; see scenario matrix for verification
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema:
+          type: string
+  /admin/results/{examId}/publish:
+    post:
+      summary: Schedule an immutable release of a complete revision
+      x-implementation-status: implemented; see scenario matrix for verification
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema:
+          type: string
+  /public/credentials/verify:
+    post:
+      summary: Return validity only for an opaque credential
+      x-implementation-status: implemented; see scenario matrix for verification
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      security: []
+  /admin/exams/{examId}/card-runs:
+    post:
+      summary: Start or retrieve the active allocation's immutable card run
+      x-implementation-status: implemented; see scenario matrix for verification
+      responses:
+        '202':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema:
+          type: string
+  /admin/exams/{examId}/card-run:
+    get:
+      summary: Read the active card run manifest progress
+      x-implementation-status: implemented; see scenario matrix for verification
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      parameters:
+      - name: examId
+        in: path
+        required: true
+        schema:
+          type: string
+  /admin/card-runs/{runId}/audit:
+    get:
+      summary: Read card counts, artifact membership and manifest digest
+      x-implementation-status: implemented; see scenario matrix for verification
+      responses:
+        '200':
+          description: Success
+        '409':
+          description: Incomplete or conflicting state
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+security:
+- bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    gatewaySignature:
+      type: apiKey
+      in: header
+      name: X-Gateway-Signature
+    departmentSignature:
+      type: apiKey
+      in: header
+      name: X-Signature
+  schemas:
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+    LoginResponse:
+      type: object
+      required:
+      - accessToken
+      - role
+      - expiresIn
+      properties:
+        accessToken:
+          type: string
+        role:
+          type: string
+          enum:
+          - candidate
+          - board-admin
+          - finance
+          - reviewer
+          - department
+        expiresIn:
+          type: integer
+          const: 900
+    ProbeRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - probeId
+      properties:
+        probeId:
+          type: string
+          format: uuid
+    ProbeAccepted:
+      type: object
+      required:
+      - probeId
+      - eventId
+      - status
+      properties:
+        probeId:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        status:
+          const: accepted
+    ProbeReceipt:
+      type: object
+      required:
+      - probeId
+      - eventId
+      - effectCount
+      properties:
+        probeId:
+          type: string
+          format: uuid
+        eventId:
+          type: string
+          format: uuid
+        effectCount:
+          type: integer
+          minimum: 1
+    Error:
+      type: object
+      required:
+      - code
+      properties:
+        code:
+          type: string
+        traceId:
+          type: string
+          format: uuid
+    Identity:
+      type: object
+      required:
+      - sub
+      - role
+      properties:
+        sub:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+          - candidate
+          - board-admin
+          - finance
+          - reviewer
+          - department
+    ApplicationRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - examId
+      - fullName
+      - dateOfBirth
+      - districtPreferences
+      - groundFloor
+      - scribe
+      properties:
+        examId: &id003
+          type: string
+          format: uuid
+        fullName: &id004
+          type: string
+          minLength: 2
+          maxLength: 100
+        dateOfBirth: &id005
+          type: string
+          format: date
+        districtPreferences: &id006
+          type: array
+          minItems: 3
+          maxItems: 3
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 30
+        groundFloor: &id007
+          type: boolean
+        scribe: &id008
+          type: boolean
+    ApplicationResponse:
+      type: object
+      properties:
+        examId: *id003
+        fullName: *id004
+        dateOfBirth: *id005
+        districtPreferences: *id006
+        groundFloor: *id007
+        scribe: *id008
+        id:
+          type: string
+          format: uuid
+        feePaise:
+          type: integer
+          enum:
+          - 0
+          - 50000
+        eligible:
+          type: boolean
+        version:
+          type: integer
+        appliedAt:
+          type: string
+          format: date-time
+    ApplicationSaved:
+      type: object
+      required:
+      - id
+      - repeated
+      properties:
+        id:
+          type: string
+          format: uuid
+        repeated:
+          type: boolean
+    PaymentRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - examId
+      properties:
+        examId:
+          type: string
+          format: uuid
+    PaymentAccepted:
+      type: object
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - pending
+          - confirmed
+          - reconciliation_required
+        statusUrl:
+          type: string
+    PaymentStatus:
+      type: object
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        paymentId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        status:
+          type: string
+          enum:
+          - unpaid
+          - waived
+          - pending
+          - confirmed
+          - reconciliation_required
+        feePaise:
+          type: integer
+          enum:
+          - 0
+          - 50000
+        eligible:
+          type: boolean
+        reconciliationRequired:
+          type: boolean
+        confirmedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    PaymentObservation:
+      type: object
+      additionalProperties: false
+      required:
+      - observationId
+      - paymentId
+      - gatewayTransactionId
+      - status
+      - amountPaise
+      - currency
+      - observedAt
+      properties:
+        observationId:
+          type: string
+          format: uuid
+        paymentId:
+          type: string
+          format: uuid
+        gatewayTransactionId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - pending
+          - success
+          - failed
+        amountPaise:
+          type: integer
+          const: 50000
+        currency:
+          const: INR
+        observedAt:
+          type: string
+          format: date-time
+    CallbackReceipt:
+      type: object
+      properties:
+        recorded:
+          const: true
+        duplicate:
+          type: boolean
+        conflict:
+          type: boolean
+    PaymentAudit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        reconciliationRequired:
+          type: boolean
+        ledgerEntries:
+          type: integer
+        confirmationEvents:
+          type: integer
+        callbackObservations:
+          type: integer
+    DemoCandidate:
+      type: object
+      additionalProperties: false
+      required:
+      - email
+      - waiverEligible
+      properties:
+        email:
+          type: string
+          format: email
+          pattern: '@demo\.local$'
+        waiverEligible:
+          type: boolean
+    CandidateCreated:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+    SeatPool:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - centreId
+      - sessionId
+      - district
+      - capacity
+      - groundFloor
+      - scribe
+      properties:
+        id:
+          type: string
+          maxLength: 80
+        centreId:
+          type: string
+          maxLength: 80
+        sessionId:
+          type: string
+          maxLength: 80
+        district:
+          type: integer
+          minimum: 1
+          maximum: 30
+        capacity:
+          type: integer
+          minimum: 0
+          maximum: 1200
+        groundFloor:
+          type: boolean
+        scribe:
+          type: boolean
+    AllocationRunRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - examId
+      - projectionVersion
+      - capacityVersion
+      properties:
+        examId:
+          type: string
+          format: uuid
+        projectionVersion:
+          type: integer
+          minimum: 0
+        capacityVersion:
+          type: integer
+          minimum: 1
+    SealedAllocationRunRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - examId
+      - rosterId
+      - capacityVersion
+      - requestId
+      properties:
+        examId: *id002
+        rosterId: *id002
+        capacityVersion:
+          type: integer
+          minimum: 1
+        requestId:
+          type: string
+          format: uuid
+          description: Same key retries return same run; a new key recomputes frozen
+            inputs
