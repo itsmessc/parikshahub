@@ -82,7 +82,7 @@ Use synthetic data only. Before submission, replace this status section with ver
 
 Local demo emails: candidate@demo.local, board-admin@demo.local, finance@demo.local, reviewer@demo.local, department@demo.local. Password: **DemoOnly!2026**. These are synthetic local accounts, not production credentials. Candidate login opens the application form and simulated fee-status screen. The board admin can open /admin/allocation; candidates can open /candidate/seat. The portal provides named examination selection, readable seat summaries and role-specific navigation; system diagnostics are at /system for administrators. Other role screens are future work. Refreshing the page requires re-login because tokens stay in memory.
 
-## Documentation
+## Architecture and reviewers
 
 The authored documents below are tracked and included in a clean clone. Private inputs, scratch notes and generated artifacts are excluded.
 
@@ -94,7 +94,7 @@ The authored documents below are tracked and included in a clean clone. Private 
 - [Frontend routes and behavior](docs/frontend.md)
 - [Engineering rules](docs/engineering-rules.md)
 - [Scenario coverage and verification](docs/scenarios.md)
-- [Solution document](docs/solution.md)
+- [Architecture and technical decisions](docs/solution.md) (main design document)
 - [OpenAPI contract](docs/openapi.yaml)
 - [Event and queue catalogue](docs/events.md)
 - [Operations and deployment](docs/operations.md)

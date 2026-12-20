@@ -1,4 +1,4 @@
-# Solution document
+# ParikshaHub architecture and technical decisions
 
 ## Problem and current state
 
@@ -15,6 +15,40 @@ Adopted policies are labelled assumptions. Especially important: final publicati
 ## Architecture and decisions
 
 See [architecture diagram and boundaries](architecture.md), [backend](backend.md), [frontend](frontend.md), and [decision records](decisions/README.md). Five data-owning services use RabbitMQ, PostgreSQL transactions/outbox/inbox, private object storage and isolated workers. The first deliverable is the minimum five-scenario path, not every proposed screen.
+
+### How the system fits together
+
+```mermaid
+flowchart LR
+    Web[React portal] --> Proxy[Nginx gateway]
+    Proxy --> Applications[Applications and payment]
+    Proxy --> Exams[Exam operations and admit cards]
+    Proxy --> Assessment[Sheet ingestion and scoring]
+    Proxy --> Results[Results and release]
+    Proxy --> Delivery[Delivery service]
+    Applications --> Broker[RabbitMQ]
+    Exams --> Broker
+    Assessment --> Broker
+    Broker --> Exams
+    Broker --> Results
+    Exams --> Store[Private object storage]
+    Assessment --> Store
+    Applications --> Gateway[Local payment simulator]
+    Delivery -. demo endpoints .-> Providers[Local delivery simulators]
+```
+
+Each service owns its PostgreSQL data. Durable business effects are not inferred from a browser view or a broker acknowledgement: the database is the source of truth. The gateway and provider shortcuts are local demo facilities, not production connections.
+
+### Decisions and trade-offs
+
+| Decision | Why it matters |
+| --- | --- |
+| Own state by service; exchange complete, versioned events | No cross-service table writes. Outbox/inbox boundaries make replays and crashes recoverable. |
+| Freeze roster before assigning seats | Retry from a stable input, validate capacity/accessibility, and activate only a complete plan. |
+| Make document jobs restartable and use private checksum-verified files | A crash between object write and ready metadata can repeat the write without issuing a second logical credential. |
+| Separate upload-session ownership, content digest and sheet identity | Safe resume, cross-hub deduplication and quarantine when conflicting bytes target the same sheet. |
+| Preserve score revisions and gate reads at the result owner | A corrected key cannot overwrite the prior revision or become visible before release. |
+| Prefer measured local evidence over production extrapolation | Large allocation was tested separately; card, ingestion and scoring evidence reports its actual smaller scale. |
 
 ## Interfaces, tests and operations
 
